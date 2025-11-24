@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Execution - WebSocket Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #333;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            transition: transform 0.2s;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        #status-updates {
+            margin-top: 20px;
+        }
+        
+        .status-item {
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            animation: slideIn 0.3s ease;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        
+        .status-pending {
+            background: #fff3cd;
+            border-left: 5px solid #ffc107;
+        }
+        
+        .status-routing {
+            background: #d1ecf1;
+            border-left: 5px solid #17a2b8;
+        }
+        
+        .status-building {
+            background: #cce5ff;
+            border-left: 5px solid #007bff;
+        }
+        
+        .status-submitted {
+            background: #e7e7ff;
+            border-left: 5px solid #6610f2;
+        }
+        
+        .status-confirmed {
+            background: #d4edda;
+            border-left: 5px solid #28a745;
+        }
+        
+        .status-failed {
+            background: #f8d7da;
+            border-left: 5px solid #dc3545;
+        }
+        
+        .status-time {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+        
+        .status-details {
+            margin-top: 8px;
+            font-size: 14px;
+            color: #555;
+        }
+        
+        .connection-status {
+            text-align: center;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+        
+        .connected {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .order-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .order-info strong {
+            color: #667eea;
+        }
+        
+        code {
+            background: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Order Execution WebSocket Demo</h1>
+        
+        <div class="card">
+            <h2>Submit New Order</h2>
+            <form id="order-form">
+                <div class="form-group">
+                    <label for="tokenIn">Token In:</label>
+                    <select id="tokenIn" required>
+                        <option value="SOL">SOL</option>
+                        <option value="USDC">USDC</option>
+                        <option value="BONK">BONK</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="tokenOut">Token Out:</label>
+                    <select id="tokenOut" required>
+                        <option value="USDC">USDC</option>
+                        <option value="SOL">SOL</option>
+                        <option value="BONK">BONK</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="amountIn">Amount In:</label>
+                    <input type="number" id="amountIn" step="0.01" min="0.01" value="100" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="slippage">Slippage Tolerance (%):</label>
+                    <input type="number" id="slippage" step="0.1" min="0.1" max="10" value="1" required>
+                </div>
+                
+                <button type="submit" id="submit-btn">Execute Order</button>
+            </form>
+        </div>
+        
+        <div class="card">
+            <div id="connection-status" class="connection-status disconnected">
+                🔴 Disconnected
+            </div>
+            
+            <div id="order-info" style="display: none;" class="order-info">
+                <strong>Order ID:</strong> <code id="order-id"></code><br>
+                <strong>User ID:</strong> <code id="user-id"></code><br>
+                <strong>WebSocket URL:</strong> <code id="ws-url"></code>
+            </div>
+            
+            <h2>Real-time Status Updates</h2>
+            <div id="status-updates">
+                <p style="text-align: center; color: #666;">Submit an order to see real-time updates...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        const API_URL = 'http://localhost:3000';
+        const WS_URL = 'ws://localhost:3000';
+        const userId = 'demo-user-' + Math.random().toString(36).substr(2, 9);
+        
+        document.getElementById('user-id').textContent = userId;
+        
+        const form = document.getElementById('order-form');
+        const submitBtn = document.getElementById('submit-btn');
+        const statusUpdates = document.getElementById('status-updates');
+        const connectionStatus = document.getElementById('connection-status');
+        const orderInfo = document.getElementById('order-info');
+        const orderIdEl = document.getElementById('order-id');
+        const wsUrlEl = document.getElementById('ws-url');
+        
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const tokenIn = document.getElementById('tokenIn').value;
+            const tokenOut = document.getElementById('tokenOut').value;
+            const amountIn = parseFloat(document.getElementById('amountIn').value);
+            const slippage = parseFloat(document.getElementById('slippage').value) / 100;
+            
+            if (tokenIn === tokenOut) {
+                alert('Token In and Token Out must be different!');
+                return;
+            }
+            
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Submitting...';
+            statusUpdates.innerHTML = '';
+            
+            try {
+                const response = await fetch(`${API_URL}/api/orders/execute`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-user-id': userId
+                    },
+                    body: JSON.stringify({
+                        tokenIn,
+                        tokenOut,
+                        amountIn,
+                        slippageTolerance: slippage
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    orderIdEl.textContent = data.orderId;
+                    wsUrlEl.textContent = `${WS_URL}/api/orders/ws/${data.orderId}`;
+                    orderInfo.style.display = 'block';
+                    connectWebSocket(data.orderId);
+                } else {
+                    addStatusUpdate('failed', `Error: ${data.message || 'Unknown error'}`, data);
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Execute Order';
+                }
+            } catch (error) {
+                addStatusUpdate('failed', `Network Error: ${error.message}`, {});
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Execute Order';
+            }
+        });
+        
+        function connectWebSocket(orderId) {
+            if (ws) {
+                ws.close();
+            }
+            
+            // FIXED: Use correct WebSocket path
+            const wsPath = `${WS_URL}/api/orders/ws/${orderId}`;
+            console.log('Connecting to WebSocket:', wsPath);
+            ws = new WebSocket(wsPath);
+            
+            ws.onopen = () => {
+                console.log('WebSocket connected!');
+                connectionStatus.textContent = '🟢 Connected';
+                connectionStatus.className = 'connection-status connected';
+                addStatusUpdate('info', 'WebSocket connection established', {});
+            };
+            
+            ws.onmessage = (event) => {
+                console.log('WebSocket message:', event.data);
+                const data = JSON.parse(event.data);
+                
+                // Map status to user-friendly messages
+                const statusMessages = {
+                    pending: 'Order received and queued',
+                    routing: 'Comparing prices on Raydium and Meteora',
+                    building: 'Creating transaction',
+                    submitted: 'Transaction sent to blockchain',
+                    confirmed: 'Order executed successfully!',
+                    failed: 'Order execution failed',
+                    not_found: 'Order not found'
+                };
+                
+                const message = statusMessages[data.status] || data.message || '';
+                addStatusUpdate(data.status, message, data);
+                
+                if (data.status === 'confirmed' || data.status === 'failed') {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Execute Order';
+                    setTimeout(() => {
+                        ws.close();
+                    }, 2000);
+                }
+            };
+            
+            ws.onclose = () => {
+                console.log('WebSocket disconnected');
+                connectionStatus.textContent = '🔴 Disconnected';
+                connectionStatus.className = 'connection-status disconnected';
+            };
+            
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+                addStatusUpdate('failed', 'WebSocket connection error', {});
+            };
+        }
+        
+        function addStatusUpdate(status, message, data) {
+            const statusItem = document.createElement('div');
+            statusItem.className = `status-item status-${status}`;
+            
+            const statusEmoji = {
+                pending: '⏳',
+                routing: '🔄',
+                building: '🔨',
+                submitted: '📤',
+                confirmed: '✅',
+                failed: '❌',
+                info: 'ℹ️',
+                not_found: '❓'
+            };
+            
+            let html = `
+                <strong>${statusEmoji[status] || '📌'} ${status.toUpperCase()}</strong>
+                ${message ? `: ${message}` : ''}
+                <div class="status-time">${new Date().toLocaleTimeString()}</div>
+            `;
+            
+            if (data.dexProvider) {
+                html += `<div class="status-details">🏦 DEX Provider: <strong>${data.dexProvider.toUpperCase()}</strong></div>`;
+            }
+            
+            if (data.amountOut) {
+                html += `<div class="status-details">💰 Amount Out: <strong>${parseFloat(data.amountOut).toFixed(2)}</strong></div>`;
+            }
+            
+            if (data.executedPrice) {
+                html += `<div class="status-details">💵 Executed Price: <strong>${parseFloat(data.executedPrice).toFixed(4)}</strong></div>`;
+            }
+            
+            if (data.txHash) {
+                html += `<div class="status-details">🔗 TX Hash: <code>${data.txHash.substring(0, 20)}...${data.txHash.substring(data.txHash.length - 10)}</code></div>`;
+            }
+            
+            if (data.error) {
+                html += `<div class="status-details" style="color: #dc3545;"><strong>❌ Error:</strong> ${data.error}</div>`;
+            }
+            
+            statusItem.innerHTML = html;
+            statusUpdates.insertBefore(statusItem, statusUpdates.firstChild);
+        }
+    </script>
+</body>
+</html>
